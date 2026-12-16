@@ -274,9 +274,12 @@ def ip2int(ipstr: AnyStr) -> int:
     val1: int
     val2: int
     try:
-        val1, val2 = struct.unpack(
-            "!QQ",
-            socket.inet_pton(socket.AF_INET6, data),
+        val1, val2 = cast(
+            tuple[int, int],
+            struct.unpack(
+                "!QQ",
+                socket.inet_pton(socket.AF_INET6, data),
+            ),
         )
     except socket.error as exc:
         raise InvalidIPAddress(data) from exc
