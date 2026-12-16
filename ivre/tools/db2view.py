@@ -51,6 +51,8 @@ def worker_initializer(dburl: str | None, no_merge: bool) -> None:
     # pylint: disable=global-variable-undefined
     global w_datadb, w_outdb, w_output
     w_outdb = db.view if dburl is None else DBView.from_url(dburl)  # type: ignore
+    if hasattr(w_outdb, "maxtime"):
+        w_outdb.maxtime = None  # type: ignore
     if no_merge:
         w_output = w_outdb.store_host  # type: ignore
     else:
@@ -131,6 +133,13 @@ def main() -> None:
 
     args = parser.parse_args()
 
+    # View generation is a bulk operation and may need to scan a large
+    # number of records (including many records for one address). Do not
+    # apply the usual per-query MongoDB time limit to its source cursors.
+    for source_db in [db.nmap, db.passive]:
+        if source_db is not None and hasattr(source_db, "maxtime"):
+            source_db.maxtime = None
+
     view_category = args.view_category
     if not args.view_source:
         args.view_source = "all"
@@ -153,6 +162,8 @@ def main() -> None:
         fltpass = db.passive.parse_args(args, fltpass)
         _from = [passive_to_view(fltpass, category=view_category)]
     outdb = db.view if args.to_db is None else DBView.from_url(args.to_db)
+    if hasattr(outdb, "maxtime"):
+        outdb.maxtime = None
     if args.test or not outdb.parallel_insert:
         args.processes = 1
 
