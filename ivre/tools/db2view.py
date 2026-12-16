@@ -50,18 +50,19 @@ def merge_and_output(records: list[Record]) -> None:
 def worker_initializer(dburl: str | None, no_merge: bool) -> None:
     # pylint: disable=global-variable-undefined
     global w_datadb, w_outdb, w_output
-    w_outdb = db.view if dburl is None else DBView.from_url(dburl)  # type: ignore
-    if hasattr(w_outdb, "maxtime"):
-        w_outdb.maxtime = None  # type: ignore
+    outdb = db.view if dburl is None else DBView.from_url(dburl)
+    w_outdb = outdb  # type: ignore
+    if hasattr(outdb, "maxtime"):
+        setattr(outdb, "maxtime", None)
     if no_merge:
-        w_output = w_outdb.store_host  # type: ignore
+        w_output = outdb.store_host  # type: ignore
     else:
-        w_output = w_outdb.store_or_merge_host  # type: ignore
+        w_output = outdb.store_or_merge_host  # type: ignore
     try:
-        w_datadb = w_outdb.globaldb.data  # type: ignore
+        w_datadb = outdb.globaldb.data  # type: ignore
     except AttributeError:
         w_datadb = None  # type: ignore
-    w_outdb.start_store_hosts()  # type: ignore
+    outdb.start_store_hosts()
 
 
 def worker_destroyer(_: None) -> None:
