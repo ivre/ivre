@@ -20,7 +20,7 @@ FROM debian:trixie-slim AS builder
 ENV DEBIAN_FRONTEND noninteractive
 
 # Extract phantomjs binary
-ADD https://bitbucket.org/ariya/phantomjs/downloads/phantomjs-2.1.1-linux-x86_64.tar.bz2 ./phantomjs-2.1.1-linux-x86_64.tar.bz2
+ADD https://ivre.rocks/data/tests/phantomjs-2.1.1-linux-x86_64.tar.bz2 ./phantomjs-2.1.1-linux-x86_64.tar.bz2
 RUN apt-get -q update && \
     apt-get -qy --no-install-recommends install bzip2 && \
     tar jxf phantomjs-2.1.1-linux-x86_64.tar.bz2 phantomjs-2.1.1-linux-x86_64/bin/phantomjs
