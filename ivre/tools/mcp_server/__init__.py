@@ -83,6 +83,10 @@ AllPurpose = Literal["nmap", "passive", "view"]
 ActivePurpose = Literal["nmap", "view"]
 PassivePurpose = Literal["passive"]
 
+# Bound both the client-supplied token and its expanded JSON representation.
+_MAX_FILTER_TOKEN_SIZE = 0x100000
+_MAX_FILTER_SIZE = 0x100000
+
 
 def seal(flt: dict[str, Any] | list[Any]) -> str:
     return (
@@ -96,9 +100,21 @@ def seal(flt: dict[str, Any] | list[Any]) -> str:
 
 def _unseal(token: str) -> dict[str, Any] | list[Any]:
     try:
-        decoded = json.loads(
-            zlib.decompress(base64.urlsafe_b64decode(token.encode() + b"=="))
-        )
+        if len(token) > _MAX_FILTER_TOKEN_SIZE:
+            raise ValueError("Filter token is too large")
+        encoded = token.encode("ascii")
+        encoded += b"=" * (-len(encoded) % 4)
+        compressed = base64.b64decode(encoded, altchars=b"-_", validate=True)
+        decompressor = zlib.decompressobj()
+        raw = decompressor.decompress(compressed, _MAX_FILTER_SIZE + 1)
+        if (
+            len(raw) > _MAX_FILTER_SIZE
+            or decompressor.unconsumed_tail
+            or decompressor.unused_data
+            or not decompressor.eof
+        ):
+            raise ValueError("Invalid or oversized filter")
+        decoded = json.loads(raw)
     except Exception as exc:
         raise MCPError(INVALID_PARAMS, "Invalid filter") from exc
     if isinstance(decoded, (dict, list)):
