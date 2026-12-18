@@ -1692,6 +1692,34 @@ class RirWebRoutesTests(unittest.TestCase):
         )
 
 
+class McpFilterTokenTests(unittest.TestCase):
+    """Filter tokens must be bounded before JSON parsing."""
+
+    def test_round_trip(self):
+        from ivre.tools import mcp_server  # noqa: PLC0415
+
+        flt = {"addr": "192.0.2.1"}
+        self.assertEqual(mcp_server._unseal(mcp_server.seal(flt)), flt)
+
+    def test_rejects_oversized_decompressed_filter(self):
+        import base64  # noqa: PLC0415
+        import zlib  # noqa: PLC0415
+
+        from ivre.tools import mcp_server  # noqa: PLC0415
+
+        raw = b'["' + b"x" * mcp_server._MAX_FILTER_SIZE + b'"]'
+        token = base64.urlsafe_b64encode(zlib.compress(raw)).rstrip(b"=").decode()
+        with self.assertRaises(mcp_server.MCPError):
+            mcp_server._unseal(token)
+
+    def test_rejects_oversized_token(self):
+        from ivre.tools import mcp_server  # noqa: PLC0415
+
+        token = "A" * (mcp_server._MAX_FILTER_TOKEN_SIZE + 1)
+        with self.assertRaises(mcp_server.MCPError):
+            mcp_server._unseal(token)
+
+
 class RirMcpToolsTests(unittest.TestCase):
     """Regression tests for the RIR MCP tools.
 
