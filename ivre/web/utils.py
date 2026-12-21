@@ -23,9 +23,11 @@ script.
 
 import datetime
 import functools
+import importlib
 import os
 import re
 import shlex
+import sys
 from typing import Any, Callable
 
 try:
@@ -37,8 +39,21 @@ except ImportError:
 
 
 from bottle import abort, request  # type: ignore
-from regexploit.ast.sre import SreOpParser  # type: ignore[import-untyped]
 from regexploit.redos import find as _regexploit_find  # type: ignore[import-untyped]
+
+try:
+    from regexploit.ast.sre import SreOpParser  # type: ignore[import-untyped]
+except ModuleNotFoundError as exc:
+    if exc.name not in {"sre_constants", "sre_parse"}:
+        raise
+    # Regexploit 1.0 imports the deprecated aliases removed in Python
+    # 3.15. Their replacements expose the same parser and opcode objects;
+    # retain the analyser until upstream switches to these module names.
+    from re import _constants, _parser
+
+    sys.modules.setdefault("sre_constants", _constants)
+    sys.modules.setdefault("sre_parse", _parser)
+    SreOpParser = importlib.import_module("regexploit.ast.sre").SreOpParser
 
 from ivre import config, utils
 from ivre.db import db
@@ -80,7 +95,7 @@ def validate_regex_complexity(
          (``(a+)+x``, ``(a|a)*x``, ``(?:.*)*x``, ...). The
          analysis is performed by the ``regexploit`` library
          (Doyensec, Apache-2.0), which builds an AST from
-         CPython's own ``sre_parse`` output and searches for
+         CPython's own regex parser output and searches for
          pumping sequences with a "killer" suffix.
 
     Defaults for ``max_length`` and ``starriness_limit`` are
@@ -90,11 +105,8 @@ def validate_regex_complexity(
     disables that specific check (this distinction matters for
     callers that want to ignore the operator-configured default).
 
-    Note: regexploit's own dependence on ``sre_parse`` (which is
-    deprecated in CPython 3.11+ but still functional) is the only
-    reason this validator is not entirely future-proof. If
-    ``sre_parse`` is removed in a future Python release,
-    regexploit will need to migrate to ``re._parser`` first.
+    Regexploit depends on CPython's private regex parser API;
+    compatibility must be checked when adding Python versions.
     """
     if not isinstance(pattern, str):
         return

@@ -3185,6 +3185,58 @@ class LoginNextRedirectTests(unittest.TestCase):
         self.assertNotIn("next=", sent.get("msg", ""))
 
 
+class IptablesParserTests(unittest.TestCase):
+    """Yearless syslog timestamps must remain readable on all Python versions."""
+
+    @staticmethod
+    def _parse(timestamps):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "iptables.log"
+            path.write_bytes(
+                b"".join(
+                    timestamp
+                    + b" host kernel: IN=eth0 OUT= SRC=192.0.2.1 DST=192.0.2.2"
+                    b" PROTO=TCP SPT=12345 DPT=443\n"
+                    for timestamp in timestamps
+                )
+            )
+            with ivre.parser.iptables.Iptables(str(path)) as parser:
+                return list(parser)
+
+    def test_yearless_timestamps_preserve_default_year(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            records = self._parse(
+                [b"Jan  1 00:00:00", b"Feb 28 12:34:56", b"Dec 31 23:59:59"]
+            )
+        self.assertEqual(
+            [record["start_time"] for record in records],
+            [
+                datetime(1900, 1, 1),
+                datetime(1900, 2, 28, 12, 34, 56),
+                datetime(1900, 12, 31, 23, 59, 59),
+            ],
+        )
+        for record in records:
+            self.assertEqual(record["end_time"], record["start_time"])
+            self.assertIsNone(record["start_time"].tzinfo)
+            self.assertEqual(record["proto"], "tcp")
+            self.assertEqual(record["sport"], 12345)
+            self.assertEqual(record["dport"], 443)
+
+    def test_invalid_dates_are_skipped(self):
+        records = self._parse(
+            [
+                b"not a timestamp",
+                b"Feb 29 12:34:56",
+                b"Feb 30 12:34:56",
+                b"Mar  1 00:00:00",
+            ]
+        )
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["start_time"], datetime(1900, 3, 1))
+
+
 # ---------------------------------------------------------------------
 # RegexComplexityTests -- defence-in-depth budget for user-supplied
 # regex literals reaching MongoDB ``$regex``.
