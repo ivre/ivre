@@ -67,8 +67,10 @@ class Iptables(Parser):
         }
 
         try:
+            # Syslog omits the year. Keep the historical 1900 default
+            # explicit: Python 3.15 rejects day-of-month formats without it.
             fields["start_time"] = datetime.datetime.strptime(
-                line[:15].decode(), "%b %d %H:%M:%S"
+                f"1900 {line[:15].decode()}", "%Y %b %d %H:%M:%S"
             )
         except ValueError:
             # Bad Date format
