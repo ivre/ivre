@@ -436,8 +436,10 @@ def _display_gnmap_host(host: NmapHost, out: TextIO = sys.stdout) -> None:
     for osmatch in host.get("os", {}).get("osmatch", []):
         info.append(f"OS: {osmatch['name']}")
         break
-    # TODO: data from tcpsequence and ipidsequence is currently
-    # missing
+    if "tcpsequence" in host and "index" in host["tcpsequence"]:
+        info.append(f"Seq Index: {host['tcpsequence']['index']}")
+    if "ipidsequence" in host and "class" in host["ipidsequence"]:
+        info.append(f"IP ID Seq: {host['ipidsequence']['class']}")
     if info:
         out.write("Host: %s %s\n" % (name, "\t".join(info)))
 

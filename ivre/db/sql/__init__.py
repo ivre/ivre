@@ -210,7 +210,16 @@ class ScanCSVFile(CSVFile):
                                 cert[fld] = utils.all2datetime(cert[fld]).timestamp()
             if "screendata" in port:
                 port["screendata"] = utils.encode_b64(port["screendata"])
-        for field in ["hostnames", "ports", "info", "cpes", "os", "addresses"]:
+        for field in [
+            "hostnames",
+            "ports",
+            "info",
+            "cpes",
+            "os",
+            "tcpsequence",
+            "ipidsequence",
+            "addresses",
+        ]:
             if field in line:
                 line[field] = json.dumps(line[field]).replace("\\", "\\\\")
         return [
@@ -3086,6 +3095,8 @@ class SQLDBActive(SQLDB, DBActive):
                 self.tables.scan.schema_version,
                 self.tables.scan.cpes,
                 self.tables.scan.os,
+                self.tables.scan.tcpsequence,
+                self.tables.scan.ipidsequence,
                 self.tables.scan.addresses,
             ).select_from(flt.select_from)
         )
@@ -3116,6 +3127,8 @@ class SQLDBActive(SQLDB, DBActive):
                 rec["schema_version"],
                 rec["cpes"],
                 rec["os"],
+                rec["tcpsequence"],
+                rec["ipidsequence"],
                 rec["addresses"],
             ) = scanrec
             try:
@@ -3124,7 +3137,7 @@ class SQLDBActive(SQLDB, DBActive):
                 pass
             if not rec["infos"]:
                 del rec["infos"]
-            for key in ("cpes", "os", "addresses"):
+            for key in ("cpes", "os", "tcpsequence", "ipidsequence", "addresses"):
                 if not rec[key]:
                     del rec[key]
             categories = (

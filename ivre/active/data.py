@@ -738,7 +738,7 @@ def merge_host_docs(
     rec["categories"] = sorted(
         set(rec1.get("categories", [])).union(rec2.get("categories", []))
     )
-    for field in ["addr", "os"]:
+    for field in ["addr", "os", "tcpsequence", "ipidsequence"]:
         rec[field] = rec2[field] if rec2.get(field) else rec1.get(field)
         if not rec[field]:
             del rec[field]

@@ -2156,6 +2156,16 @@ class NmapHandler(ContentHandler):
             self._curhost["os"].setdefault(name, []).append(dict(attrs))
         elif name == "osfingerprint" and "os" in self._curhost:
             self._curhost["os"]["fingerprint"] = attrs["fingerprint"]
+        elif name == "tcpsequence" and self._curhost is not None:
+            attrsdict = dict(attrs)
+            if "index" in attrsdict:
+                try:
+                    attrsdict["index"] = int(attrsdict["index"])
+                except ValueError:
+                    pass
+            self._curhost["tcpsequence"] = attrsdict
+        elif name == "ipidsequence" and self._curhost is not None:
+            self._curhost["ipidsequence"] = dict(attrs)
         elif name == "trace":
             if self._curtrace is not None:
                 utils.LOGGER.warning(
