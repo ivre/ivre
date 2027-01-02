@@ -2026,6 +2026,12 @@ class PostgresDBNmap(PostgresDBActive, SQLDBNmap):
                 # field.
                 cpes=host["cpes"] if host.get("cpes") else null(),
                 os=host["os"] if host.get("os") else null(),
+                tcpsequence=(
+                    host["tcpsequence"] if host.get("tcpsequence") else null()
+                ),
+                ipidsequence=(
+                    host["ipidsequence"] if host.get("ipidsequence") else null()
+                ),
                 addresses=(host["addresses"] if host.get("addresses") else null()),
             )
             .on_conflict_do_nothing()
@@ -2175,6 +2181,12 @@ class PostgresDBView(PostgresDBActive, SQLDBView):
                 # :meth:`searchos`).
                 cpes=host["cpes"] if host.get("cpes") else null(),
                 os=host["os"] if host.get("os") else null(),
+                tcpsequence=(
+                    host["tcpsequence"] if host.get("tcpsequence") else null()
+                ),
+                ipidsequence=(
+                    host["ipidsequence"] if host.get("ipidsequence") else null()
+                ),
                 addresses=(host["addresses"] if host.get("addresses") else null()),
                 **{
                     key: host.get(key)
@@ -2196,6 +2208,12 @@ class PostgresDBView(PostgresDBActive, SQLDBView):
                     ),
                     "cpes": func.coalesce(insrt.excluded.cpes, self.tables.scan.cpes),
                     "os": func.coalesce(insrt.excluded.os, self.tables.scan.os),
+                    "tcpsequence": func.coalesce(
+                        insrt.excluded.tcpsequence, self.tables.scan.tcpsequence
+                    ),
+                    "ipidsequence": func.coalesce(
+                        insrt.excluded.ipidsequence, self.tables.scan.ipidsequence
+                    ),
                     "addresses": func.coalesce(
                         insrt.excluded.addresses, self.tables.scan.addresses
                     ),

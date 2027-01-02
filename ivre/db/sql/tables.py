@@ -536,6 +536,8 @@ class _Scan:
     schema_version = Column(Integer, default=xmlnmap.SCHEMA_VERSION)
     cpes = Column(SQLJSONB)
     os = Column(SQLJSONB)
+    tcpsequence = Column(SQLJSONB)
+    ipidsequence = Column(SQLJSONB)
     # ``addresses`` is a Mongo-shape ``{type: [addr, ...]}`` dict
     # holding non-IP host addresses (currently only ``mac``).
     # Stored verbatim from the host record so :meth:`searchmac`

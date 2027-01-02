@@ -23784,6 +23784,116 @@ class SearchScriptIndexUsageTests(unittest.TestCase):
         self.assertIn("ports.scripts.id", flt)
 
 
+class NmapSequenceFieldsTests(unittest.TestCase):
+    """tcpsequence and ipidsequence XML tags are parsed, displayed, merged, and stored."""
+
+    def test_xmlnmap_parses_tcpsequence_and_ipidsequence(self) -> None:
+        handler = _StubNmapHandler("scan.xml")
+        handler.startElement(
+            "tcpsequence",
+            {
+                "index": "259",
+                "difficulty": "Good luck!",
+                "values": "1A2B3C4D,5E6F7A8B",
+            },
+        )
+        handler.startElement(
+            "ipidsequence",
+            {"class": "All zeros", "values": "0,0,0,0,0,0"},
+        )
+        self.assertEqual(
+            handler._curhost["tcpsequence"],
+            {
+                "index": 259,
+                "difficulty": "Good luck!",
+                "values": "1A2B3C4D,5E6F7A8B",
+            },
+        )
+        self.assertEqual(
+            handler._curhost["ipidsequence"],
+            {"class": "All zeros", "values": "0,0,0,0,0,0"},
+        )
+
+    def test_xmlnmap_preserves_non_numeric_tcpsequence_index(self) -> None:
+        handler = _StubNmapHandler("scan.xml")
+        handler.startElement(
+            "tcpsequence", {"index": "unknown", "difficulty": "unknown"}
+        )
+        self.assertEqual(
+            handler._curhost["tcpsequence"],
+            {"index": "unknown", "difficulty": "unknown"},
+        )
+
+    def test_gnmap_display_includes_sequence_fields_when_present(self) -> None:
+        from ivre import activecli
+
+        buf = io.StringIO()
+        activecli._display_gnmap_host(
+            {
+                "addr": "192.0.2.1",
+                "state": "up",
+                "tcpsequence": {"index": 259, "difficulty": "Good luck!"},
+                "ipidsequence": {"class": "All zeros", "values": "0,0,0,0,0,0"},
+            },
+            out=buf,
+        )
+        self.assertIn("Seq Index: 259", buf.getvalue())
+        self.assertIn("IP ID Seq: All zeros", buf.getvalue())
+
+        empty_buf = io.StringIO()
+        activecli._display_gnmap_host(
+            {"addr": "192.0.2.1", "state": "up"}, out=empty_buf
+        )
+        self.assertNotIn("Seq Index:", empty_buf.getvalue())
+        self.assertNotIn("IP ID Seq:", empty_buf.getvalue())
+
+    def test_merge_host_docs_keeps_latest_sequence_fields(self) -> None:
+        from ivre.active.data import merge_host_docs
+
+        older = {
+            "addr": "192.0.2.1",
+            "endtime": datetime(2026, 1, 1, 0, 0, 0),
+            "tcpsequence": {"index": 100},
+            "ipidsequence": {"class": "Incremental"},
+        }
+        newer = {
+            "addr": "192.0.2.1",
+            "endtime": datetime(2026, 1, 2, 0, 0, 0),
+            "tcpsequence": {"index": 259},
+        }
+        merged = merge_host_docs(older, newer)
+        self.assertEqual(merged["tcpsequence"], {"index": 259})
+        self.assertEqual(merged["ipidsequence"], {"class": "Incremental"})
+
+    @unittest.skipUnless(_HAVE_SQLALCHEMY, "sqlalchemy is required")
+    def test_sql_scan_schema_and_csv_include_sequence_columns(self) -> None:
+        from ivre.db.sql import ScanCSVFile
+        from ivre.db.sql.tables import N_Scan, V_Scan
+
+        for cls in (N_Scan, V_Scan):
+            with self.subTest(cls=cls.__name__):
+                self.assertIn("tcpsequence", cls.__table__.columns)
+                self.assertIn("ipidsequence", cls.__table__.columns)
+
+        line = {
+            "addr": "192.0.2.1",
+            "starttime": "2026-01-01 00:00:00",
+            "endtime": "2026-01-01 00:01:00",
+            "tcpsequence": {"index": 259, "values": "AAAA"},
+            "ipidsequence": {"class": "All zeros"},
+        }
+        row = ScanCSVFile([], lambda x: x, N_Scan.__table__).fixline(line)
+        colnames = [col.name for col in N_Scan.__table__.columns]
+        self.assertEqual(
+            json.loads(row[colnames.index("tcpsequence")]),
+            {"index": 259, "values": "AAAA"},
+        )
+        self.assertEqual(
+            json.loads(row[colnames.index("ipidsequence")]),
+            {"class": "All zeros"},
+        )
+
+
 def _parse_args() -> None:
     """Parse the optional ``--samples`` and ``--coverage`` flags when
     this module is invoked as a script. Mirrors ``tests/tests.py``."""
